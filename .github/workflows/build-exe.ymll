@@ -1,0 +1,56 @@
+# Положите файл в репозиторий: .github/workflows/build-exe.yml
+name: Build EXE
+
+on:
+  push:
+    tags: ["v*"]          # сборка + релиз при пуше тега, например v1.0.0
+  workflow_dispatch:      # ручной запуск из вкладки Actions
+
+permissions:
+  contents: write         # нужно, чтобы создавать GitHub Release
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          if (Test-Path requirements.txt) { pip install -r requirements.txt }
+          pip install pyinstaller
+
+      - name: Build EXE
+        shell: pwsh
+        run: |
+          # --onefile   — один .exe
+          # --noconsole — без окна консоли (уберите для консольных программ)
+          # --icon      — иконка (удалите строку, если иконки нет)
+          pyinstaller main.py `
+            --onefile `
+            --noconsole `
+            --name MyApp `
+            --icon assets/icon.ico
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyApp-windows
+          path: dist/MyApp.exe
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/MyApp.exe
+          generate_release_notes: true
